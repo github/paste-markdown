@@ -63,6 +63,21 @@ Only the `urlLinks` param is currently supported.
 
 If there is no config passed in, or attributes missing, this will always default to `false`, being the existing behavior.
 
+### Trusted Types
+
+HTML and table paste parse the clipboard HTML with `DOMParser`. On pages that enforce Trusted Types (`require-trusted-types-for 'script'`), pass a `trustedHTML` function that returns `TrustedHTML` from a policy that sanitizes its input. Without it, HTML and table paste fall back to the browser's default paste on those pages.
+
+```js
+import {subscribe} from '@github/paste-markdown'
+import DOMPurify from 'dompurify'
+
+const policy = trustedTypes.createPolicy('paste-markdown', {createHTML: html => DOMPurify.sanitize(html)})
+
+subscribe(document.querySelector('textarea[data-paste-markdown]'), {trustedHTML: html => policy.createHTML(html)})
+```
+
+The library does not create a Trusted Types policy itself.
+
 ## Development
 
 ```

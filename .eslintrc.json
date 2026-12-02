@@ -11,7 +11,7 @@
       "parserOptions": {"ecmaVersion": 8}
     },
     {
-      "files": "test/test.js",
+      "files": "test/*.js",
       "rules": {
         "import/extensions": "off",
         "github/no-inner-html": "off",

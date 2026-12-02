@@ -1,7 +1,10 @@
+import {OptionConfig} from './option-config.js'
 import {insertText} from './text.js'
+import {parseHTML, setTrustedHTMLFactory} from './parse-html.js'
 import {shouldSkipFormatting} from './paste-keyboard-shortcut-helper.js'
 
-export function install(el: HTMLElement): void {
+export function install(el: HTMLElement, optionConfig?: OptionConfig): void {
+  setTrustedHTMLFactory(el, optionConfig)
   el.addEventListener('paste', onPaste)
 }
 
@@ -35,8 +38,8 @@ function onPaste(event: ClipboardEvent) {
   if (!plaintext) return
 
   // Generate DOM tree from HTML string
-  const parser = new DOMParser()
-  const doc = parser.parseFromString(textHTMLClean, 'text/html')
+  const doc = parseHTML(field, textHTMLClean)
+  if (!doc) return
   const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_ALL, node =>
     node.parentNode && isLink(node.parentNode) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT,
   )

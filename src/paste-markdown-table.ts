@@ -1,7 +1,10 @@
+import {OptionConfig} from './option-config.js'
 import {insertText} from './text.js'
+import {parseHTML, setTrustedHTMLFactory} from './parse-html.js'
 import {shouldSkipFormatting} from './paste-keyboard-shortcut-helper.js'
 
-export function install(el: HTMLElement): void {
+export function install(el: HTMLElement, optionConfig?: OptionConfig): void {
+  setTrustedHTMLFactory(el, optionConfig)
   el.addEventListener('dragover', onDragover)
   el.addEventListener('drop', onDrop)
   el.addEventListener('paste', onPaste)
@@ -18,7 +21,7 @@ function onDrop(event: DragEvent) {
   if (!transfer) return
   if (hasFile(transfer)) return
 
-  const textToPaste = generateText(transfer)
+  const textToPaste = generateText(event.currentTarget as HTMLElement, transfer)
   if (!textToPaste) return
 
   event.stopPropagation()
@@ -41,7 +44,7 @@ function onPaste(event: ClipboardEvent) {
 
   if (!event.clipboardData) return
 
-  const textToPaste = generateText(event.clipboardData)
+  const textToPaste = generateText(el as HTMLElement, event.clipboardData)
   if (!textToPaste) return
 
   event.stopPropagation()
@@ -85,7 +88,7 @@ function tableMarkdown(node: Element): string {
   return `\n${header}${body}\n\n`
 }
 
-function generateText(transfer: DataTransfer): string | undefined {
+function generateText(el: HTMLElement, transfer: DataTransfer): string | undefined {
   if (Array.from(transfer.types).indexOf('text/html') === -1) return
 
   const html = transfer.getData('text/html')
@@ -97,8 +100,8 @@ function generateText(transfer: DataTransfer): string | undefined {
   if (!start || !tableCloseIndex) return
   const end = html.substring(tableCloseIndex + 8)
 
-  const parser = new DOMParser()
-  const parsedDocument = parser.parseFromString(html, 'text/html')
+  const parsedDocument = parseHTML(el, html)
+  if (!parsedDocument) return
 
   let table = parsedDocument.querySelector('table')
   table = !table || table.closest('[data-paste-markdown-skip]') ? null : table
