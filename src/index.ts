@@ -7,7 +7,7 @@ import {
 } from './paste-keyboard-shortcut-helper.js'
 import {install as installTable, uninstall as uninstallTable} from './paste-markdown-table.js'
 import {install as installText, uninstall as uninstallText} from './paste-markdown-text.js'
-import {OptionConfig} from './option-config'
+import type {OptionConfig, TrustedHTMLFactory, TrustedHTMLValue} from './option-config.js'
 
 interface Subscription {
   unsubscribe: () => void
@@ -26,6 +26,8 @@ function subscribe(el: HTMLElement, optionConfig?: OptionConfig): Subscription {
     },
   }
 }
+
+export type {OptionConfig, TrustedHTMLFactory, TrustedHTMLValue}
 
 export {
   subscribe,
