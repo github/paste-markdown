@@ -1,18 +1,22 @@
-import {OptionConfig} from './option-config.js'
+import {OptionConfig, TrustedHTMLFactory} from './option-config.js'
 import {insertText} from './text.js'
-import {parseHTML, setTrustedHTMLFactory} from './parse-html.js'
+import {parseHTML, setTrustedHTMLFactory, shouldSkipRejectedEvent, skipRemainingFormatters} from './parse-html.js'
 import {shouldSkipFormatting} from './paste-keyboard-shortcut-helper.js'
 
+const trustedHTMLFactories = new WeakMap<HTMLElement, TrustedHTMLFactory>()
+
 export function install(el: HTMLElement, optionConfig?: OptionConfig): void {
-  setTrustedHTMLFactory(el, optionConfig)
+  setTrustedHTMLFactory(trustedHTMLFactories, el, optionConfig)
   el.addEventListener('paste', onPaste)
 }
 
 export function uninstall(el: HTMLElement): void {
+  setTrustedHTMLFactory(trustedHTMLFactories, el)
   el.removeEventListener('paste', onPaste)
 }
 
 function onPaste(event: ClipboardEvent) {
+  if (shouldSkipRejectedEvent(event)) return
   const transfer = event.clipboardData
   const {currentTarget: el} = event
   if (shouldSkipFormatting(el as HTMLElement)) return
@@ -38,13 +42,22 @@ function onPaste(event: ClipboardEvent) {
   if (!plaintext) return
 
   // Generate DOM tree from HTML string
-  const doc = parseHTML(field, textHTMLClean)
+  const factory = trustedHTMLFactories.get(field)
+  const doc = parseHTML(event, textHTMLClean, factory)
   if (!doc) return
+  if (factory && (doc.body.textContent || '').replace(/\s/g, '') !== plaintext.replace(/\s/g, '')) {
+    skipRemainingFormatters(event)
+    return
+  }
   const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_ALL, node =>
     node.parentNode && isLink(node.parentNode) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT,
   )
 
-  const markdown = convertToMarkdown(plaintext, walker)
+  const markdown = convertToMarkdown(plaintext, walker, !!factory)
+  if (markdown === null) {
+    skipRemainingFormatters(event)
+    return
+  }
 
   // If no changes made by transforming
   if (markdown === plaintext) return
@@ -55,12 +68,19 @@ function onPaste(event: ClipboardEvent) {
   insertText(field, markdown)
 }
 
-function convertToMarkdown(plaintext: string, walker: TreeWalker): string {
+function convertToMarkdown(plaintext: string, walker: TreeWalker, verifyAlignment: boolean): string | null {
   let currentNode = walker.firstChild()
   let markdown = plaintext
   let markdownIgnoreBeforeIndex = 0
+  let processedTextLength = 0
   let index = 0
   const NODE_LIMIT = 10000
+  const plaintextPositions: number[] = []
+  if (verifyAlignment) {
+    for (let position = 0; position < plaintext.length; position++) {
+      if (!/\s/.test(plaintext[position])) plaintextPositions.push(position)
+    }
+  }
 
   // Walk through the DOM tree
   while (currentNode && index < NODE_LIMIT) {
@@ -77,6 +97,7 @@ function convertToMarkdown(plaintext: string, walker: TreeWalker): string {
 
     // update value of markdownIgnoreBeforeIndex with current index if the current node is not a link
     if (!isLink(currentNode)) {
+      if (verifyAlignment) processedTextLength += text.replace(/\s/g, '').length
       markdownIgnoreBeforeIndex += text.replace(/[\t\n\r ]+/g, ' ').trimStart().length
       currentNode = walker.nextNode()
       continue
@@ -84,6 +105,16 @@ function convertToMarkdown(plaintext: string, walker: TreeWalker): string {
 
     // Find the index where "text" is found in "markdown" _after_ "markdownIgnoreBeforeIndex"
     const markdownFoundIndex = markdown.indexOf(text, markdownIgnoreBeforeIndex)
+    // Sanitization can change whitespace enough to make an earlier identical label match.
+    if (
+      verifyAlignment &&
+      (markdownFoundIndex < 0 ||
+        markdownFoundIndex + text.search(/\S/) !==
+          plaintextPositions[processedTextLength] + markdown.length - plaintext.length)
+    ) {
+      return null
+    }
+    if (verifyAlignment) processedTextLength += text.replace(/\s/g, '').length
 
     if (markdownFoundIndex >= 0) {
       const markdownLink = linkify(currentNode, text)

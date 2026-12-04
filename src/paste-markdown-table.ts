@@ -1,27 +1,31 @@
-import {OptionConfig} from './option-config.js'
+import {OptionConfig, TrustedHTMLFactory} from './option-config.js'
 import {insertText} from './text.js'
-import {parseHTML, setTrustedHTMLFactory} from './parse-html.js'
+import {parseHTML, setTrustedHTMLFactory, shouldSkipRejectedEvent} from './parse-html.js'
 import {shouldSkipFormatting} from './paste-keyboard-shortcut-helper.js'
 
+const trustedHTMLFactories = new WeakMap<HTMLElement, TrustedHTMLFactory>()
+
 export function install(el: HTMLElement, optionConfig?: OptionConfig): void {
-  setTrustedHTMLFactory(el, optionConfig)
+  setTrustedHTMLFactory(trustedHTMLFactories, el, optionConfig)
   el.addEventListener('dragover', onDragover)
   el.addEventListener('drop', onDrop)
   el.addEventListener('paste', onPaste)
 }
 
 export function uninstall(el: HTMLElement): void {
+  setTrustedHTMLFactory(trustedHTMLFactories, el)
   el.removeEventListener('dragover', onDragover)
   el.removeEventListener('drop', onDrop)
   el.removeEventListener('paste', onPaste)
 }
 
 function onDrop(event: DragEvent) {
+  if (shouldSkipRejectedEvent(event)) return
   const transfer = event.dataTransfer
   if (!transfer) return
   if (hasFile(transfer)) return
 
-  const textToPaste = generateText(event.currentTarget as HTMLElement, transfer)
+  const textToPaste = generateText(event, event.currentTarget as HTMLElement, transfer)
   if (!textToPaste) return
 
   event.stopPropagation()
@@ -39,12 +43,13 @@ function onDragover(event: DragEvent) {
 }
 
 function onPaste(event: ClipboardEvent) {
+  if (shouldSkipRejectedEvent(event)) return
   const {currentTarget: el} = event
   if (shouldSkipFormatting(el as HTMLElement)) return
 
   if (!event.clipboardData) return
 
-  const textToPaste = generateText(el as HTMLElement, event.clipboardData)
+  const textToPaste = generateText(event, el as HTMLElement, event.clipboardData)
   if (!textToPaste) return
 
   event.stopPropagation()
@@ -88,7 +93,7 @@ function tableMarkdown(node: Element): string {
   return `\n${header}${body}\n\n`
 }
 
-function generateText(el: HTMLElement, transfer: DataTransfer): string | undefined {
+function generateText(event: Event, el: HTMLElement, transfer: DataTransfer): string | undefined {
   if (Array.from(transfer.types).indexOf('text/html') === -1) return
 
   const html = transfer.getData('text/html')
@@ -100,7 +105,7 @@ function generateText(el: HTMLElement, transfer: DataTransfer): string | undefin
   if (!start || !tableCloseIndex) return
   const end = html.substring(tableCloseIndex + 8)
 
-  const parsedDocument = parseHTML(el, html)
+  const parsedDocument = parseHTML(event, html, trustedHTMLFactories.get(el))
   if (!parsedDocument) return
 
   let table = parsedDocument.querySelector('table')

@@ -1,5 +1,6 @@
 import {OptionConfig} from './option-config.js'
 import {insertText} from './text.js'
+import {shouldSkipRejectedEvent} from './parse-html.js'
 import {shouldSkipFormatting} from './paste-keyboard-shortcut-helper.js'
 
 const pasteLinkAsPlainTextOverSelectedTextMap = new WeakMap<HTMLElement, boolean>()
@@ -14,6 +15,7 @@ export function uninstall(el: HTMLElement): void {
 }
 
 function onPaste(event: ClipboardEvent) {
+  if (shouldSkipRejectedEvent(event)) return
   const {currentTarget: el} = event
   const element = el as HTMLElement
   const shouldPasteAsPlainText = pasteLinkAsPlainTextOverSelectedTextMap.get(element) ?? false

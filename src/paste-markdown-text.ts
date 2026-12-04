@@ -1,4 +1,5 @@
 import {insertText} from './text.js'
+import {shouldSkipRejectedEvent} from './parse-html.js'
 import {shouldSkipFormatting} from './paste-keyboard-shortcut-helper.js'
 
 export function install(el: HTMLElement): void {
@@ -10,6 +11,7 @@ export function uninstall(el: HTMLElement): void {
 }
 
 function onPaste(event: ClipboardEvent) {
+  if (shouldSkipRejectedEvent(event)) return
   const {currentTarget: el} = event
   if (shouldSkipFormatting(el as HTMLElement)) return
 

@@ -1,4 +1,12 @@
-import {subscribe} from '../src/index.ts'
+import {
+  installHTML,
+  installTable,
+  installText,
+  subscribe,
+  uninstallHTML,
+  uninstallTable,
+  uninstallText,
+} from '../src/index.ts'
 import {assert} from '@open-wc/testing'
 
 // Enforce Trusted Types for this test page. Only the test policy below may create TrustedHTML.
@@ -30,6 +38,9 @@ describe('paste-markdown with Trusted Types enforced', function () {
 
   afterEach(function () {
     if (subscription) subscription.unsubscribe()
+    uninstallHTML(textarea)
+    uninstallTable(textarea)
+    uninstallText(textarea)
     subscription = undefined
     textarea.remove()
   })
@@ -82,6 +93,142 @@ describe('paste-markdown with Trusted Types enforced', function () {
       assert.equal(textarea.value, '')
       assert.isFalse(event.defaultPrevented)
     })
+
+    it('does not let markdown or image handlers consume a rejected table paste', function () {
+      let observed = false
+      textarea.addEventListener('paste', () => {
+        observed = true
+      })
+      const event = paste(textarea, {
+        'text/html': tableHtml,
+        'text/x-gfm': '# markdown',
+        'text/uri-list': 'https://example.com/image.png',
+      })
+      assert.equal(textarea.value, '')
+      assert.isFalse(event.defaultPrevented)
+      assert.isTrue(observed)
+    })
+
+    it('does not link a selected label after table parsing is rejected', function () {
+      textarea.value = 'label'
+      textarea.select()
+      const event = paste(textarea, {'text/html': tableHtml, 'text/plain': 'https://example.com/'})
+      assert.equal(textarea.value, 'label')
+      assert.isFalse(event.defaultPrevented)
+    })
+
+    it('does not let the image handler consume a rejected table drop', function () {
+      const transfer = new DataTransfer()
+      transfer.setData('text/html', tableHtml)
+      transfer.setData('text/uri-list', 'https://example.com/image.png')
+      const event = new DragEvent('drop', {dataTransfer: transfer, cancelable: true})
+      textarea.dispatchEvent(event)
+      assert.equal(textarea.value, '')
+      assert.isFalse(event.defaultPrevented)
+    })
+
+    it('allows the same event to be dispatched again after rejection', async function () {
+      const transfer = new DataTransfer()
+      transfer.setData('text/html', tableHtml)
+      const event = new ClipboardEvent('paste', {clipboardData: transfer, cancelable: true})
+      textarea.dispatchEvent(event)
+      assert.isFalse(event.defaultPrevented)
+
+      await new Promise(resolve => setTimeout(resolve, 0))
+      subscription.unsubscribe()
+      subscription = subscribe(textarea, {trustedHTML: html => policy.createHTML(html)})
+      textarea.dispatchEvent(event)
+      assert.include(textarea.value, tableMarkdown)
+      assert.isTrue(event.defaultPrevented)
+    })
+  })
+
+  it('keeps the HTML factory when the table installer has no factory', function () {
+    installHTML(textarea, {trustedHTML: html => policy.createHTML(html)})
+    installTable(textarea)
+    const event = paste(textarea, {'text/html': linkHtml, 'text/plain': 'Read the docs first'})
+    assert.equal(textarea.value, 'Read [the docs](https://github.com/) first')
+    assert.isTrue(event.defaultPrevented)
+  })
+
+  it('keeps the table factory when the HTML installer has no factory', function () {
+    installTable(textarea, {trustedHTML: html => policy.createHTML(html)})
+    installHTML(textarea)
+    const event = paste(textarea, {'text/html': tableHtml})
+    assert.include(textarea.value, tableMarkdown)
+    assert.isTrue(event.defaultPrevented)
+  })
+
+  it('uses the factory configured for each installer', function () {
+    const inputs = []
+    installHTML(textarea, {
+      trustedHTML: html => {
+        inputs.push('html')
+        return policy.createHTML(html)
+      },
+    })
+    installTable(textarea, {
+      trustedHTML: html => {
+        inputs.push('table')
+        return policy.createHTML(html)
+      },
+    })
+    paste(textarea, {'text/html': linkHtml, 'text/plain': 'Read the docs first'})
+    paste(textarea, {'text/html': tableHtml})
+    assert.deepEqual(inputs, ['html', 'table'])
+  })
+
+  it('does not link the wrong repeated text when the factory removes content', function () {
+    subscription = subscribe(textarea, {
+      // eslint-disable-next-line github/unescaped-html-literal
+      trustedHTML: html => policy.createHTML(html.replace('<span>docs </span>', '')),
+    })
+    // eslint-disable-next-line github/unescaped-html-literal
+    const html = '<span>docs </span><a href="https://example.com/">docs</a>'
+    const event = paste(textarea, {'text/html': html, 'text/plain': 'docs docs'})
+    assert.equal(textarea.value, '')
+    assert.isFalse(event.defaultPrevented)
+  })
+
+  it('does not link the wrong repeated text when the factory removes whitespace', function () {
+    subscription = subscribe(textarea, {
+      trustedHTML: html => policy.createHTML(html.replace('a a ', 'aa')),
+    })
+    // eslint-disable-next-line github/unescaped-html-literal
+    const html = '<span>a a </span><a href="https://example.com/">a</a>'
+    const event = paste(textarea, {'text/html': html, 'text/plain': 'a a a'})
+    assert.equal(textarea.value, '')
+    assert.isFalse(event.defaultPrevented)
+  })
+
+  it('lets later formatters skip content that no longer aligns', function () {
+    installHTML(textarea, {
+      trustedHTML: html => policy.createHTML(html.replace('a a ', 'aa')),
+    })
+    installText(textarea)
+    // eslint-disable-next-line github/unescaped-html-literal
+    const html = '<span>a a </span><a href="https://example.com/">a</a>'
+    const event = paste(textarea, {'text/html': html, 'text/plain': 'a a a', 'text/x-gfm': '# markdown'})
+    assert.equal(textarea.value, '')
+    assert.isFalse(event.defaultPrevented)
+  })
+
+  it('converts links when sanitization preserves the visible text', function () {
+    subscription = subscribe(textarea, {trustedHTML: html => policy.createHTML(html)})
+    // eslint-disable-next-line github/unescaped-html-literal
+    const html = '<p>Read <a href="https://github.com/">the docs</a></p><script>ignored</script>'
+    const event = paste(textarea, {'text/html': html, 'text/plain': 'Read the docs'})
+    assert.equal(textarea.value, 'Read [the docs](https://github.com/)')
+    assert.isTrue(event.defaultPrevented)
+  })
+
+  it('converts links across block and line-break whitespace with a factory', function () {
+    subscription = subscribe(textarea, {trustedHTML: html => policy.createHTML(html)})
+    // eslint-disable-next-line github/unescaped-html-literal
+    const html = '<p>foo<br>bar <a href="https://example.com/">bar</a></p><p>baz</p>'
+    const event = paste(textarea, {'text/html': html, 'text/plain': 'foo\nbar bar\n\nbaz'})
+    assert.equal(textarea.value, 'foo\nbar [bar](https://example.com/)\n\nbaz')
+    assert.isTrue(event.defaultPrevented)
   })
 })
 
