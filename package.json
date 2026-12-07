@@ -31,9 +31,9 @@
     "@web/dev-server-esbuild": "^1.0.2",
     "@web/test-runner": "^1.0.1",
     "esbuild": "^0.28.1",
-    "eslint": "^8.57.0",
+    "eslint": "^10.16.0",
     "eslint-plugin-import": "^2.29.1",
-    "eslint-plugin-github": "^4.10.2",
+    "eslint-plugin-github": "^6.1.2",
     "typescript": "^5.4.2"
   }
 }
