@@ -82,6 +82,9 @@ The library does not create a Trusted Types policy itself.
 
 ## Development
 
+Development uses Node.js 22.13 or later in the 22.x series. ESLint 9 and eslint-plugin-github 6 use the flat
+configuration in `eslint.config.js`; update that file when changing lint rules.
+
 ```
 npm install
 npm test
