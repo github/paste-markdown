@@ -8,7 +8,7 @@
   "type": "module",
   "scripts": {
     "clean": "rm -rf dist",
-    "lint": "eslint . --ext .js,.ts && tsc --noEmit",
+    "lint": "eslint . && tsc --noEmit",
     "lint:fix": "npm run lint -- --fix",
     "prebuild": "npm run clean && npm run lint && mkdir dist",
     "bundle": "esbuild --bundle dist/index.js --keep-names --outfile=dist/bundle.js --format=esm",
@@ -31,9 +31,9 @@
     "@web/dev-server-esbuild": "^1.0.2",
     "@web/test-runner": "^1.0.1",
     "esbuild": "^0.28.1",
-    "eslint": "^10.16.0",
-    "eslint-plugin-import": "^2.29.1",
+    "eslint": "^9.39.5",
     "eslint-plugin-github": "^6.1.2",
+    "eslint-plugin-import": "^2.29.1",
     "typescript": "^5.4.2"
   }
 }

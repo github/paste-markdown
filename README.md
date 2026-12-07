@@ -65,6 +65,9 @@ If there is no config passed in, or attributes missing, this will always default
 
 ## Development
 
+Development uses Node.js 22.13 or later in the 22.x series. ESLint 9 and eslint-plugin-github 6 use the flat
+configuration in `eslint.config.js`; update that file when changing lint rules.
+
 ```
 npm install
 npm test
