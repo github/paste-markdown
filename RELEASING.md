@@ -17,6 +17,9 @@ Publisher** → **GitHub Actions**):
 | Workflow filename | `publish.yml`    |
 | Environment       | _(leave empty)_  |
 
+The trusted publisher must also allow direct `npm publish`, not staged publishing only. The workflow publishes
+directly, so a stage-only publisher fails authorization even when the fields above match.
+
 Trusted publishing works with the strictest publishing access setting, so keep 2FA required for maintainers and
 token publishing disallowed. Do not add an `NPM_TOKEN` secret.
 
@@ -46,7 +49,8 @@ needs.
 ## Troubleshooting
 
 - **`npm publish` returns 404 (`E404`).** npm reports some authentication and authorization failures as 404. Check
-  that the trusted publisher settings above match exactly (including the workflow filename) and that the job uses
+  that the trusted publisher settings above match exactly (including the workflow filename and direct `npm publish`
+  being allowed) and that the job uses
   npm 11.5.1 or later (the workflow uses Node.js 24). See [npm's troubleshooting guide](https://docs.npmjs.com/trusted-publishers#troubleshooting).
 - **Sigstore/Rekor `409` (`TLOG_CREATE_ENTRY_ERROR`) during provenance.** This can be a transient transparency log
   conflict. First check whether the version was published with the `npm view` command above. If it was not,
