@@ -24,14 +24,19 @@ export default [
     languageOptions: {ecmaVersion: 2022},
   },
   {
-    files: ['test/test.js'],
+    files: ['test/*.js'],
     languageOptions: {globals: {describe: 'readonly', it: 'readonly', beforeEach: 'readonly', afterEach: 'readonly'}},
-    linterOptions: {reportUnusedDisableDirectives: 'off'},
     rules: {
       'import/extensions': 'off',
       'github/no-inner-html': 'off',
-      'github/unescaped-html-literal': 'off',
       'eslint-comments/no-use': 'off',
+    },
+  },
+  {
+    files: ['test/test.js'],
+    linterOptions: {reportUnusedDisableDirectives: 'off'},
+    rules: {
+      'github/unescaped-html-literal': 'off',
       camelcase: 'off',
     },
   },

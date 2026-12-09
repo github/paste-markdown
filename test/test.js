@@ -1,4 +1,4 @@
-import {subscribe} from '../src/index.ts'
+import {installHTML, installTable, subscribe, uninstallHTML, uninstallTable} from '../src/index.ts'
 import {assert} from '@open-wc/testing'
 
 const tableHtml = `
@@ -253,6 +253,25 @@ describe('paste-markdown', function () {
 
       paste(textarea, {'text/html': link, 'text/plain': plaintextLink})
       assert.equal(textarea.value, markdownLink)
+    })
+
+    it('uses the HTML factory when the table installer has no factory', function () {
+      subscription.unsubscribe()
+      installHTML(textarea, {
+        trustedHTML: html => html.replace('github.com', 'example.com'),
+      })
+      installTable(textarea)
+      subscription = {
+        unsubscribe() {
+          uninstallHTML(textarea)
+          uninstallTable(textarea)
+        },
+      }
+
+      // eslint-disable-next-line github/unescaped-html-literal
+      const html = '<a href="https://github.com/">docs</a>'
+      paste(textarea, {'text/html': html, 'text/plain': 'docs'})
+      assert.equal(textarea.value, '[docs](https://example.com/)')
     })
 
     it('turns mixed html content containing several links into appropriate markdown', function () {
