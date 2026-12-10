@@ -5,24 +5,6 @@ published. The `publish-npm` job publishes `@github/paste-markdown` to npmjs.com
 [npm trusted publishing](https://docs.npmjs.com/trusted-publishers) (OIDC) and
 [provenance](https://docs.npmjs.com/generating-provenance-statements). No npm token is used.
 
-## Prerequisites
-
-The package on npmjs.com must have a trusted publisher configured (package **Settings** → **Trusted
-Publisher** → **GitHub Actions**):
-
-| Field             | Value            |
-| ----------------- | ---------------- |
-| Organization/user | `github`         |
-| Repository        | `paste-markdown` |
-| Workflow filename | `publish.yml`    |
-| Environment       | _(leave empty)_  |
-
-The trusted publisher must also allow direct `npm publish`, not staged publishing only. The workflow publishes
-directly, so a stage-only publisher fails authorization even when the fields above match.
-
-Trusted publishing works with the strictest publishing access setting, so keep 2FA required for maintainers and
-token publishing disallowed. Do not add an `NPM_TOKEN` secret.
-
 ## Publishing a release
 
 1. Make sure `main` contains the changes to release and CI is green.
