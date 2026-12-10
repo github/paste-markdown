@@ -31,7 +31,7 @@ needs.
 ## Troubleshooting
 
 - **`npm publish` returns 404 (`E404`).** npm reports some authentication and authorization failures as 404. Check
-  that the trusted publisher settings above match exactly (including the workflow filename and direct `npm publish`
+  that the trusted publisher settings are correct in the npm settings (including the workflow filename and direct `npm publish`
   being allowed) and that the job uses
   npm 11.5.1 or later (the workflow uses Node.js 24). See [npm's troubleshooting guide](https://docs.npmjs.com/trusted-publishers#troubleshooting).
 - **Sigstore/Rekor `409` (`TLOG_CREATE_ENTRY_ERROR`) during provenance.** This can be a transient transparency log
