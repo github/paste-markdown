@@ -90,6 +90,8 @@ npm install
 npm test
 ```
 
+Maintainers: see [RELEASING.md](RELEASING.md) for how to publish a new version.
+
 ## License
 
 Distributed under the MIT license. See LICENSE for details.
