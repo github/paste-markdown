@@ -1,0 +1,144 @@
+name: Publish to CFS
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Published @github/paste-markdown version to mirror from npmjs (without a leading v).
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cfs-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: cfs-publish
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      CFS_REGISTRY: https://pkgs.dev.azure.com/github-cfs/GitHubCFS/_packaging/github-cfs-oss/npm/registry/
+      PACKAGE_NAME: '@github/paste-markdown'
+      RELEASE_VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - name: Download and verify the npm release
+        shell: node {0}
+        run: |
+          const { execFileSync } = require("node:child_process");
+          const fs = require("node:fs");
+          const path = require("node:path");
+          const npm = (...args) =>
+            execFileSync("npm", [...args, "--registry", "https://registry.npmjs.org/"], { encoding: "utf8" });
+          const { PACKAGE_NAME: name, RELEASE_VERSION: version } = process.env;
+          const exact = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$/;
+          if (process.env.GITHUB_REF !== "refs/heads/main") throw new Error("CFS publishing is only allowed from main");
+          if (!exact.test(version)) throw new Error(`${version} is not an exact SemVer version`);
+          const spec = `${name}@${version}`;
+          const meta = JSON.parse(npm("view", spec, "name", "version", "dist.integrity", "dist-tags", "--json"));
+          if (meta.name !== name || meta.version !== version) throw new Error(`npmjs returned ${meta.name}@${meta.version} for ${spec}`);
+          if (meta["dist-tags"]?.latest !== version) throw new Error(`npmjs latest doesn't point at ${spec}`);
+          const [packed] = JSON.parse(npm("pack", spec, "--json", "--ignore-scripts"));
+          if (packed.integrity !== meta["dist.integrity"]) throw new Error(`${spec} doesn't match npmjs`);
+          const tar = (...args) => execFileSync("tar", args, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+          const names = tar("-tzf", packed.filename).split("\n").filter(Boolean);
+          const types = tar("-tvzf", packed.filename).split("\n").filter(Boolean).map((line) => line[0]);
+          if (names.length !== types.length) throw new Error(`${packed.filename} can't be listed unambiguously`);
+          const seen = new Set();
+          let manifests = 0;
+          names.forEach((raw, i) => {
+            const entry = types[i] === "d" ? raw.replace(/\/$/, "") : raw;
+            const parts = entry.split("/");
+            if (!["-", "d"].includes(types[i]) || parts[0] !== "package" || /[\\\0-\x1f]/.test(entry)
+              || parts.some((part) => ["", ".", ".."].includes(part)) || path.posix.normalize(entry) !== entry) {
+              throw new Error(`${packed.filename} has an unexpected entry: ${raw}`);
+            }
+            const destination = parts.slice(1).join("/");
+            if (seen.has(destination)) throw new Error(`${packed.filename} has a duplicate entry: ${raw}`);
+            seen.add(destination);
+            if (entry === "package/package.json" && types[i] === "-") manifests++;
+          });
+          if (manifests !== 1) throw new Error(`${packed.filename} doesn't have exactly one package/package.json file`);
+          const manifest = JSON.parse(tar("-xzOf", packed.filename, "package/package.json"));
+          if (manifest.name !== name || manifest.version !== version) throw new Error(`${packed.filename} contains ${manifest.name}@${manifest.version}`);
+          const config = manifest.publishConfig ?? {};
+          const extra = Object.keys(config).filter((key) => !["access", "provenance", "tag"].includes(key));
+          if (extra.length > 0 || (config.tag !== undefined && config.tag !== "latest")) throw new Error(`${spec} has an unsupported publishConfig`);
+          fs.writeFileSync("pushes.txt", `${packed.filename} latest ${spec} ${packed.integrity}\n`);
+      - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ vars.CFS_PUBLISHER_CLIENT_ID }}
+          tenant-id: 398a6654-997b-47e9-b12b-9515b896b4de
+          allow-no-subscriptions: true
+      - name: Push to CFS and verify the published tarball
+        run: |
+          set -euo pipefail
+          token="$(az account get-access-token --resource 499b84ac-1321-427f-aa17-267ca6975798 --query accessToken -o tsv)"
+          echo "::add-mask::$token"
+          az logout
+          host_path="${CFS_REGISTRY#https:}"
+          npmrc="$RUNNER_TEMP/cfs-publish.npmrc"
+          (
+            umask 077
+            printf '%s:_authToken=%s\n%s:_authToken=%s\n' \
+              "$host_path" "$token" "${host_path%registry/}" "$token" > "$npmrc"
+          )
+          unset token
+          trap 'rm -f "$npmrc"' EXIT
+          cfs_npm() { NPM_CONFIG_USERCONFIG="$npmrc" npm "$@" --registry "$CFS_REGISTRY"; }
+
+          while read -r file tag spec integrity; do
+            if cfs_npm publish "./$file" --tag "$tag" --ignore-scripts --provenance=false --force > push.log 2>&1; then
+              echo "Pushed $spec to CFS with dist-tag $tag"
+            elif grep -q 'already contains file' push.log; then
+              echo "$spec was already in CFS"
+            else
+              cat push.log >&2
+              exit 1
+            fi
+            served="$(cfs_npm view "$spec" dist.integrity || true)"
+            sha1="sha1-$(openssl dgst -sha1 -binary "$file" | base64)"
+            if [ "$served" = "$sha1" ]; then
+              echo "::warning::CFS advertises $spec with SHA-1 integrity"
+            elif [ "$served" != "$integrity" ]; then
+              echo "CFS serves $spec with ${served:-no} integrity, expected $integrity" >&2
+              exit 1
+            fi
+            tagged="$(cfs_npm view "${spec%@*}" dist-tags --json | node -e '
+              let s = "";
+              process.stdin.on("data", (d) => (s += d)).on("end", () => {
+                process.stdout.write(String(JSON.parse(s || "{}")[process.argv[1]] ?? ""));
+              });' "$tag")"
+            if [ "$tagged" != "${spec##*@}" ]; then
+              echo "CFS dist-tag $tag points at ${tagged:-nothing}, expected ${spec##*@}" >&2
+              exit 1
+            fi
+            check="$(mktemp -d)"
+            pulled="$(cfs_npm pack "$spec" --ignore-scripts --json --pack-destination "$check" --cache "$check/cache" |
+              node -e '
+                const crypto = require("node:crypto");
+                const fs = require("node:fs");
+                const path = require("node:path");
+                let s = "";
+                process.stdin.on("data", (d) => (s += d)).on("end", () => {
+                  const file = path.join(process.argv[1], JSON.parse(s)[0].filename);
+                  process.stdout.write(`sha512-${crypto.createHash("sha512").update(fs.readFileSync(file)).digest("base64")}`);
+                });' "$check")"
+            if [ "$pulled" != "$integrity" ]; then
+              echo "Downloading $spec from CFS gave ${pulled:-nothing}, expected $integrity" >&2
+              exit 1
+            fi
+            echo "Downloaded $spec from CFS; it matches the npmjs release"
+          done < pushes.txt
+      - name: Remove Azure credentials
+        if: always()
+        run: az logout 2>/dev/null || true
