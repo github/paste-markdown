@@ -1,6 +1,6 @@
 import {OptionConfig, TrustedHTMLFactory} from './option-config.js'
 import {insertText} from './text.js'
-import {parseHTML, setTrustedHTMLFactory, shouldSkipRejectedEvent} from './parse-html.js'
+import {parseHTML, setTrustedHTMLFactory, shouldSkipRejectedEvent, skipRemainingFormatters} from './parse-html.js'
 import {shouldSkipFormatting} from './paste-keyboard-shortcut-helper.js'
 
 const trustedHTMLFactories = new WeakMap<HTMLElement, TrustedHTMLFactory>()
@@ -57,6 +57,7 @@ function onPaste(event: ClipboardEvent) {
 
   const field = event.currentTarget
   if (field instanceof HTMLTextAreaElement) {
+    skipRemainingFormatters(event)
     insertText(field, textToPaste)
   }
 }

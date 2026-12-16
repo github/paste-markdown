@@ -12,6 +12,10 @@ const tableHtml = `
 `
 
 const tableMarkdown = 'name | origin\n-- | --\nhubot | github\nbender | futurama'
+const linkedTableData = {
+  'text/html': tableHtml.replace('hubot', '<a href="https://github.com/hubot">hubot</a>'),
+  'text/plain': 'name\torigin\nhubot\tgithub\nbender\tfuturama',
+}
 
 describe('paste-markdown', function () {
   describe('installed on textarea', function () {
@@ -173,6 +177,19 @@ describe('paste-markdown', function () {
       }
       paste(textarea, data)
       assert.include(textarea.value, tableMarkdown)
+    })
+
+    it('inserts a table containing a link only once', function () {
+      paste(textarea, linkedTableData)
+      assert.equal(textarea.value.trim(), tableMarkdown)
+    })
+
+    it('inserts linked content only once when the HTML handler runs before the table handler', function () {
+      uninstallTable(textarea)
+      installTable(textarea)
+
+      paste(textarea, linkedTableData)
+      assert.equal(textarea.value, 'name\torigin\n[hubot](https://github.com/hubot)\tgithub\nbender\tfuturama')
     })
 
     it("doesn't execute JavaScript", async function () {
