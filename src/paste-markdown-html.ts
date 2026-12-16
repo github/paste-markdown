@@ -65,6 +65,7 @@ function onPaste(event: ClipboardEvent) {
   event.stopPropagation()
   event.preventDefault()
 
+  skipRemainingFormatters(event)
   insertText(field, markdown)
 }
 
