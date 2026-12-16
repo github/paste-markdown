@@ -175,6 +175,14 @@ describe('paste-markdown', function () {
       assert.include(textarea.value, tableMarkdown)
     })
 
+    it('inserts a table containing a link only once', function () {
+      paste(textarea, {
+        'text/html': tableHtml.replace('hubot', '<a href="https://github.com/hubot">hubot</a>'),
+        'text/plain': 'name\torigin\nhubot\tgithub\nbender\tfuturama',
+      })
+      assert.equal(textarea.value.trim(), tableMarkdown)
+    })
+
     it("doesn't execute JavaScript", async function () {
       let alertCalled = false
       window.secretFunction = function () {
