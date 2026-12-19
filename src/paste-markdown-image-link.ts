@@ -15,7 +15,7 @@ export function uninstall(el: HTMLElement): void {
 }
 
 function onDrop(event: DragEvent) {
-  if (shouldSkipRejectedEvent(event)) return
+  if (event.defaultPrevented || shouldSkipRejectedEvent(event)) return
   const transfer = event.dataTransfer
   if (!transfer) return
 
@@ -39,7 +39,7 @@ function onDragover(event: DragEvent) {
 }
 
 function onPaste(event: ClipboardEvent) {
-  if (shouldSkipRejectedEvent(event)) return
+  if (event.defaultPrevented || shouldSkipRejectedEvent(event)) return
   const {currentTarget: el} = event
   if (shouldSkipFormatting(el as HTMLElement)) return
 

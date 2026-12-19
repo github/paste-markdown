@@ -175,6 +175,18 @@ describe('paste-markdown', function () {
       assert.include(textarea.value, tableMarkdown)
     })
 
+    it('handles a table and link from the same paste only once', function () {
+      paste(textarea, {
+        'text/html': `
+          <p><a href="https://example.com/test">Test</a></p>
+          <table><tr><th>A</th><th>B</th></tr><tr><td>C</td><td>D</td></tr></table>
+        `,
+        'text/plain': 'Test\nA\tB\nC\tD',
+      })
+      assert.include(textarea.value, 'A | B\n-- | --\nC | D')
+      assert.notInclude(textarea.value, '[Test](https://example.com/test)')
+    })
+
     it("doesn't execute JavaScript", async function () {
       let alertCalled = false
       window.secretFunction = function () {
@@ -539,6 +551,7 @@ function paste(textarea, data) {
   }
   const event = new ClipboardEvent('paste', {
     clipboardData: dataTransfer,
+    cancelable: true,
   })
   textarea.dispatchEvent(event)
 }
