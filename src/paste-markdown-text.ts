@@ -11,7 +11,7 @@ export function uninstall(el: HTMLElement): void {
 }
 
 function onPaste(event: ClipboardEvent) {
-  if (shouldSkipRejectedEvent(event)) return
+  if (event.defaultPrevented || shouldSkipRejectedEvent(event)) return
   const {currentTarget: el} = event
   if (shouldSkipFormatting(el as HTMLElement)) return
 
