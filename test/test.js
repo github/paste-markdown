@@ -304,6 +304,21 @@ describe('paste-markdown', function () {
       assert.equal(textarea.value, markdownSentence)
     })
 
+    it('pastes links with an empty or "#" href as plain text', function () {
+      for (const href of ['', ' ', '#']) {
+        textarea.value = ''
+        const sentence = `<p>See this <a href="${href}">commit</a> for details</p>`
+        paste(textarea, {'text/html': sentence, 'text/plain': 'See this commit for details'})
+        assertUnformattedPaste(textarea)
+      }
+    })
+
+    it('still converts valid links next to links with an empty href', function () {
+      const sentence = `<p><a href="">foo</a> and <a href="https://example.com/">foo</a></p>`
+      paste(textarea, {'text/html': sentence, 'text/plain': 'foo and foo'})
+      assert.equal(textarea.value, 'foo and [foo](https://example.com/)')
+    })
+
     it('deals with link labels that contains line breaks in html', function () {
       // eslint-disable-next-line github/unescaped-html-literal
       const sentence = '<a href="https://example.com/">foo\nbar</a>'
