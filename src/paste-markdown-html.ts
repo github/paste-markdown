@@ -145,8 +145,11 @@ function isEmptyString(text: string): boolean {
   return !text || text?.trim().length === 0
 }
 
+// Empty and "#" hrefs are treated as plain text, since the browser would resolve them to the current page's URL
 function isLink(node: Node): node is HTMLAnchorElement {
-  return (node as HTMLElement).tagName?.toLowerCase() === 'a' && (node as HTMLElement).hasAttribute('href')
+  if ((node as HTMLElement).tagName?.toLowerCase() !== 'a') return false
+  const href = (node as HTMLElement).getAttribute('href')?.trim()
+  return !!href && href !== '#'
 }
 
 function hasHTML(transfer: DataTransfer): boolean {
