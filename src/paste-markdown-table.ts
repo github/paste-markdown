@@ -81,7 +81,7 @@ function tableMarkdown(node: Element): string {
   const firstRow = rows.shift()
   if (!firstRow) return ''
   const headers = tableHeaders(firstRow)
-  const spacers = headers.map(() => '--')
+  const spacers = headers.map(() => '---')
   const header = `${headers.join(' | ')}\n${spacers.join(' | ')}\n`
 
   const body = rows

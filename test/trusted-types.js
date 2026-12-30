@@ -23,7 +23,7 @@ const policy = window.trustedTypes.createPolicy('paste-markdown-test', {
 const tableHtml =
   '<meta charset="utf-8"><table><thead><tr><th>name</th><th>origin</th></tr></thead>' +
   '<tbody><tr><td>hubot</td><td>github</td></tr><tr><td>bender</td><td>futurama</td></tr></tbody></table>'
-const tableMarkdown = 'name | origin\n-- | --\nhubot | github\nbender | futurama'
+const tableMarkdown = 'name | origin\n--- | ---\nhubot | github\nbender | futurama'
 const linkHtml = '<p>Read <a href="https://github.com/">the docs</a> first</p>'
 /* eslint-enable github/unescaped-html-literal */
 
