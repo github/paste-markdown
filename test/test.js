@@ -11,7 +11,7 @@ const tableHtml = `
   </table>
 `
 
-const tableMarkdown = 'name | origin\n-- | --\nhubot | github\nbender | futurama'
+const tableMarkdown = 'name | origin\n--- | ---\nhubot | github\nbender | futurama'
 
 describe('paste-markdown', function () {
   describe('installed on textarea', function () {
