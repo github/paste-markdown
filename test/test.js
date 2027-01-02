@@ -175,6 +175,32 @@ describe('paste-markdown', function () {
       assert.include(textarea.value, tableMarkdown)
     })
 
+    it('preserves th cells in body and footer rows in column order', function () {
+      const html = `
+        <table>
+          <tr><th>city</th><th>population</th><th>country</th></tr>
+          <tr><th scope="row">paris</th><td>2.1M</td><td>france</td></tr>
+          <tr><td>lyon</td><th>0.5M</th><td>france</td></tr>
+          <tfoot><tr><th>total</th><th>2.6M</th><th>all</th></tr></tfoot>
+        </table>
+      `
+      paste(textarea, {'text/html': html})
+      const rows = textarea.value.trim().split('\n').slice(2)
+      assert.deepEqual(rows, ['paris | 2.1M | france', 'lyon | 0.5M | france', 'total | 2.6M | all'])
+    })
+
+    it('keeps nested table headers inside the containing cell', function () {
+      const html = `
+        <table>
+          <tr><th>a</th><th>b</th></tr>
+          <tr><td><table><tr><th>x</th></tr></table></td><td>z</td></tr>
+          <tr><th scope="row">r</th><td><table><tr><th>p</th><td>q</td></tr></table></td></tr>
+        </table>
+      `
+      paste(textarea, {'text/html': html})
+      assert.deepEqual(textarea.value.trim().split('\n').slice(2), ['x | z', 'r | pq'])
+    })
+
     it("doesn't execute JavaScript", async function () {
       let alertCalled = false
       window.secretFunction = function () {

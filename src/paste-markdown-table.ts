@@ -71,24 +71,20 @@ function columnText(column: Element): string {
   return text || noBreakSpace
 }
 
-function tableHeaders(row: Element): string[] {
-  return Array.from(row.querySelectorAll('td, th')).map(columnText)
+function tableCells(row: Element): string[] {
+  return Array.from(row.querySelectorAll(':scope > td, :scope > th'), columnText)
 }
 
 function tableMarkdown(node: Element): string {
-  const rows = Array.from(node.querySelectorAll('tr'))
+  const rows = Array.from(node.querySelectorAll(':scope > tr, :scope > :is(thead, tbody, tfoot) > tr'))
 
   const firstRow = rows.shift()
   if (!firstRow) return ''
-  const headers = tableHeaders(firstRow)
+  const headers = tableCells(firstRow)
   const spacers = headers.map(() => '--')
   const header = `${headers.join(' | ')}\n${spacers.join(' | ')}\n`
 
-  const body = rows
-    .map(row => {
-      return Array.from(row.querySelectorAll('td')).map(columnText).join(' | ')
-    })
-    .join('\n')
+  const body = rows.map(row => tableCells(row).join(' | ')).join('\n')
 
   return `\n${header}${body}\n\n`
 }
